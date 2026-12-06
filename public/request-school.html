@@ -455,6 +455,42 @@
             // FormSubmit requires an absolute redirect URL
             const successUrl = document.getElementById('successUrl');
             successUrl.value = new URL('/success', window.location.origin).href;
+
+            // Save the request to Firestore for the admin portal, then send the usual
+            // FormSubmit email. If saving fails or takes over 5s, the email still goes.
+            const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+            const saveUrl = isLocal
+                ? 'http://127.0.0.1:5001/courselynx-f5d6d/us-central1/submitSchoolRequest'
+                : 'https://us-central1-courselynx-f5d6d.cloudfunctions.net/submitSchoolRequest';
+            const form = document.querySelector('.request-form');
+
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const button = form.querySelector('.submit-btn');
+                if (button.disabled) return;
+                button.disabled = true;
+                button.textContent = 'Submitting...';
+                const value = (name) => form.querySelector(`[name="${name}"]`).value;
+                const data = {
+                    fullName: value('name'),
+                    email: value('email'),
+                    school: value('school'),
+                    honey: value('_honey'),
+                };
+                try {
+                    await fetch(saveUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ data }),
+                        signal: AbortSignal.timeout(5000),
+                    });
+                } catch (error) {
+                    console.error('School request was not saved:', error);
+                }
+                // Local testing skips FormSubmit so it doesn't email the team.
+                if (isLocal) window.location.href = successUrl.value;
+                else form.submit();
+            });
         </script>
     </div>
 
