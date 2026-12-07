@@ -418,14 +418,8 @@
                 <h1 class="form-title">REQUEST YOUR SCHOOL</h1>
                 <p class="form-subtitle">Want CourseLynx at your university? Let us know and we'll make it happen!</p>
 
-                <form class="request-form" action="https://formsubmit.co/nicolascanoluengo@gmail.com" method="POST">
-                    <!-- FormSubmit Configuration -->
-                    <input type="hidden" id="successUrl" name="_next">
-                    <input type="hidden" name="_subject" value="New School Request - CourseLynx">
-                    <input type="hidden" name="_cc" value="cory@courselynx.com">
-                    <input type="hidden" name="_captcha" value="false">
+                <form class="request-form">
                     <input type="text" name="_honey" style="display:none">
-                    <input type="hidden" name="_template" value="table">
 
                     <!-- Name -->
                     <div class="form-group">
@@ -452,12 +446,7 @@
         </main>
 
         <script>
-            // FormSubmit requires an absolute redirect URL
-            const successUrl = document.getElementById('successUrl');
-            successUrl.value = new URL('/success', window.location.origin).href;
-
-            // Save the request to Firestore for the admin portal, then send the usual
-            // FormSubmit email. If saving fails or takes over 5s, the email still goes.
+            // Saves the request to Firestore, where it shows up in the admin portal.
             const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
             const saveUrl = isLocal
                 ? 'http://127.0.0.1:5001/courselynx-f5d6d/us-central1/submitSchoolRequest'
@@ -478,18 +467,20 @@
                     honey: value('_honey'),
                 };
                 try {
-                    await fetch(saveUrl, {
+                    const response = await fetch(saveUrl, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ data }),
-                        signal: AbortSignal.timeout(5000),
+                        signal: AbortSignal.timeout(10000),
                     });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    window.location.href = '/success';
                 } catch (error) {
                     console.error('School request was not saved:', error);
+                    alert('Something went wrong sending your request. Please try again.');
+                    button.disabled = false;
+                    button.textContent = 'Submit Request';
                 }
-                // Local testing skips FormSubmit so it doesn't email the team.
-                if (isLocal) window.location.href = successUrl.value;
-                else form.submit();
             });
         </script>
     </div>
